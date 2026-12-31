@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alos V2 · Server console</title>
+<style>
+*{box-sizing:border-box}body{background:#101113;color:#f5f5f4;font:15px system-ui,sans-serif;margin:0}main,nav{width:min(1080px,92%);margin:auto}header{border-bottom:1px solid #303136;background:#151619}nav,section,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:76px}strong{font-size:20px;letter-spacing:-.8px}svg{vertical-align:middle}strong svg{margin-right:10px}code,small,label,button,select,pre,.mono{font:13px ui-monospace,Consolas,monospace}small,label{font-size:11px;letter-spacing:1.4px;text-transform:uppercase;color:#acaeb5}#state{color:#77e5b5}#state:before{content:'● ';font-size:14px}section{margin:44px 0 24px}h1{font-size:clamp(32px,5vw,50px);letter-spacing:-2px;line-height:1.1;margin:0 0 8px}p{margin:5px 0;color:#abaeb7;line-height:1.55}article{background:#191a1e;border:1px solid #303136;border-radius:14px;padding:24px;min-width:0}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}.value{font-size:34px;letter-spacing:-1.4px;margin-top:6px;font-variant-numeric:tabular-nums}.panels{display:grid;grid-template-columns:1.15fr 1fr;gap:14px;margin:14px 0}h2{font-size:18px;font-weight:550;letter-spacing:-.5px;margin:0}.accent{color:#ff805c}.graph{width:100%;height:175px;margin-top:22px;background:repeating-linear-gradient(to bottom,#36373d 0 1px,transparent 1px 25%);border-bottom:1px solid #38393d}.controls{margin:22px 0 12px}button,select{height:42px;border-radius:7px;padding:0 13px;cursor:pointer}select{min-width:0;flex:1;background:#101113;border:1px solid #44454d;color:white}button{background:#ff693d;color:#16110f;font-weight:bold;border:0}button:hover{background:#ff8661}button:disabled{opacity:.6}pre{margin:0;min-height:131px;background:#101113;color:#b8e9d1;padding:16px;border-radius:7px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6}.note{font-size:13px;color:#a6a9b3;margin:12px 0 30px}.mono{color:#acaeb5}#scale{color:#ff805c}.row{flex-wrap:wrap}footer{border-top:1px solid #33353a;padding:18px 0;color:#999da5}
+@media(max-width:740px){.panels{grid-template-columns:1fr}article{padding:16px}.stats{gap:6px}.stats article{padding:12px 9px}.value{font-size:clamp(14px,5vw,23px);overflow-wrap:anywhere}small{font-size:10px;letter-spacing:.4px}section{margin-top:30px}section{flex-wrap:wrap}section code{display:block;font-size:12px}.controls{gap:6px}}
+</style>
+<header><nav><strong><svg width="42" height="32" viewBox="0 0 42 32" aria-hidden="true"><path fill="#ff693d" d="M0 30 15 2h8L8 30Zm13 0L28 2h12L25 16l6 14H21l-2-7-4 7Z"/></svg>ALOS V2</strong><small id="state">Connecting</small></nav></header>
+<main><section><div><h1>Server overview</h1><p>Live activity from this Rust process</p></div><code id="host"></code></section>
+<div class="stats"><article><small>Requests</small><div class="value" id="requests">—</div></article><article><small>Mean handler</small><div class="value" id="mean">—</div></article><article><small>4xx / 5xx</small><div class="value" id="errors">—</div></article></div>
+<div class="panels"><article><div class="row"><h2>Throughput</h2><code id="scale">Sampling…</code></div>
+<svg class="graph" viewBox="0 0 500 175" preserveAspectRatio="none" aria-label="Recent requests per second"><defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#ff693d" stop-opacity=".4"/><stop offset="1" stop-color="#ff693d" stop-opacity=".01"/></linearGradient></defs><path id="area" fill="url(#fill)"/><path id="line" fill="none" stroke="#ff7649" stroke-width="2.5" vector-effect="non-scaling-stroke"/><circle id="latest" r="4" fill="#ff956b" visibility="hidden"/></svg>
+<div class="row note" style="margin-bottom:0"><span>60 samples</span><span>Now</span></div></article>
+<article><div class="row"><h2>Request lab</h2><code id="status" class="mono">Ready</code></div>
+<div class="controls"><select id="route" aria-label="Choose endpoint"><option value="/users/42?name=Ada">GET /users/42</option><option>/health</option><option>/plaintext</option><option>/async/123</option><option value="/echo">POST /echo</option><option value="/events">SSE /events</option><option value="/ws">WS /ws</option><option>/missing</option></select><button id="run">Send ↗</button></div>
+<pre id="result">Send a request to see the response.</pre></article></div>
+<p class="note">The chart includes this console’s one-second polling. Counters cover routed requests, excluding early rejections. Handler time excludes network transfer.</p>
+<footer class="row"><small>Alos V2 / v0.2</small><code>Rust · Hyper · Tokio</code></footer></main>
+<script>
+const el=id=>document.getElementById(id), show=(id,t)=>el(id).textContent=t;
+const protocol=performance.getEntriesByType('navigation')[0]?.nextHopProtocol;
+const label=({h2:'HTTP/2',h3:'HTTP/3','http/1.1':'HTTP/1.1'})[protocol]||protocol||'HTTP';
+show('host',location.host+' · '+label+(location.protocol==='https:'?' · TLS':''));
+let prev,historyPoints=[];
+async function sample(){
+try{
+const m=await (await fetch('/metrics',{cache:'no-store',signal:AbortSignal.timeout(3000)})).json(),t=performance.now();
+show('state','Online');el('state').style.color='#77e5b5';
+show('requests',m.requests.toLocaleString());show('mean',m.mean_us+' µs');show('errors',m.errors.toLocaleString());
+if(prev&&m.requests>=prev.n){
+const rate=(m.requests-prev.n)*1000/(t-prev.t);historyPoints.push(rate);if(historyPoints.length>60)historyPoints.shift();
+const top=Math.max(2,...historyPoints)*1.15;
+const points=historyPoints.map((v,i)=>[495-(historyPoints.length-1-i)*490/59,175-170*v/top]);
+const [x,y]=points.at(-1);
+el('latest').setAttribute('cx',x);el('latest').setAttribute('cy',y);el('latest').setAttribute('visibility','visible');
+const path='M'+points.join(' L');el('line').setAttribute('d',path);el('area').setAttribute('d',path+' L495,175 L'+points[0][0]+',175 Z');
+show('scale',rate.toFixed(1)+' req/s');
+}else historyPoints=[];
+prev={n:m.requests,t};
+}catch{show('state','Offline');el('state').style.color='#ff805c';prev=null}
+setTimeout(sample,1000)
+}
+sample();
+el('run').onclick=async()=>{
+const path=el('route').value,t=performance.now();el('run').disabled=true;show('status','Pending');show('result','');
+try{
+let status;
+if(path==='/ws'){
+await new Promise((resolve,reject)=>{
+const ws=new WebSocket((location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/ws');
+const timer=setTimeout(()=>{ws.close();reject(Error('Socket timed out'))},4000);
+ws.onopen=()=>ws.send('Hello from Alos V2');
+ws.onmessage=e=>{clearTimeout(timer);show('result',e.data);ws.close();resolve()};ws.onerror=()=>{clearTimeout(timer);reject(Error('Upgrade failed'))};
+});status='Echo'
+}else{
+const opts=path==='/echo'?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:'Rust is online'})}:{};
+const res=await fetch(path,{...opts,signal:AbortSignal.timeout(6000)});status=res.status;
+if(path==='/events'){const reader=res.body.getReader(),decoder=new TextDecoder();while(true){const {value,done}=await reader.read();if(done)break;el('result').textContent+=decoder.decode(value,{stream:true})}}
+else show('result',res.headers.get('content-type')?.includes('json')?JSON.stringify(await res.json(),null,2):await res.text())
+}
+show('status',status+' · '+(performance.now()-t).toFixed(1)+' ms')
+}catch(e){show('status','Failed');show('result',e.message)}finally{el('run').disabled=false}
+};
+</script></html>

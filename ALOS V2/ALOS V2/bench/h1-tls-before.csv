@@ -1,0 +1,17 @@
+round,server,workload,connections,seconds,requests_per_second,p50_us,p99_us
+1,killer,text,256,5,418186,546,2052
+1,killer,json,256,5,404758,563,2128
+1,alos,text,256,5,465243,482,1993
+1,alos,json,256,5,472670,478,1940
+2,alos,text,256,5,475344,475,1861
+2,alos,json,256,5,454457,502,1967
+2,killer,text,256,5,408643,561,2036
+2,killer,json,256,5,415668,552,1967
+3,killer,text,256,5,452359,503,1932
+3,killer,json,256,5,436131,519,1905
+3,alos,text,256,5,483901,471,1816
+3,alos,json,256,5,480885,475,1856
+4,alos,text,256,5,474723,483,1834
+4,alos,json,256,5,467575,495,1804
+4,killer,text,256,5,446300,508,1925
+4,killer,json,256,5,434797,526,1901
